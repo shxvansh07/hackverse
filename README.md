@@ -1,18 +1,26 @@
-# Multilingual AI Clinical Assistant
+<img src="docs/cover.png" width="100%" alt="Multilingual Clinical Assistant">
 
-A multilingual bridge between a patient and a doctor. Patients describe symptoms in
-their own language; the assistant collects a structured clinical history; a
-**deterministic** safety layer classifies the case; and a doctor makes every clinical
-decision.
+# Multilingual Clinical Assistant
 
-**The AI drafts. The doctor decides.**
+**Team AUFBRUCH · HackVerse 2.0 · MIT Bengaluru**
 
----
+A patient can describe symptoms in Hindi or English. A doctor reviews the structured intake and decides what to release. The application keeps the patient conversation, rule-based triage and clinician review separate.
+
+> [!IMPORTANT]
+> Hackathon demonstration only. Use fictional cases. This prototype is unsuitable for clinical use or emergencies.
+
+[Run locally](#running-it) · [Walk through a case](#demo-script) · [Architecture](#architecture) · [API](#api) · [Limitations](#known-limitations)
+
+## Two views of one case
+
+| Patient view | Review workflow | Doctor view |
+| --- | --- | --- |
+| Choose a language and complete intake. | [Safety checks](backend/app/safety/) determine whether a draft is allowed. | Review the case, safety signals and any suggested draft. |
+| Wait for the clinician’s response. | [Case service](backend/app/services/case_service.py) coordinates the handoff. | Approve, modify or withhold the response. |
 
 ## The safety model
 
-This is not an autonomous diagnosis or prescribing system, and the architecture is
-built so that it cannot drift into becoming one.
+The application applies the following rules before releasing a prescription.
 
 | Rule | Where it is enforced |
 |---|---|
@@ -71,7 +79,7 @@ merely by convention, and is covered by `tests/test_ml_predictor.py`.
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env          # add your NVIDIA NIM key
+cp .env.example .env          # provider keys are optional for the demo
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -84,17 +92,21 @@ runs.
 
 ### Frontend
 
+Start a second terminal at the repository root.
+
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev          # http://localhost:3000
 ```
 
 ### Tests
 
+From the root, with the backend environment active:
+
 ```bash
 cd backend
-PERSIST_STATE=0 SEED_DEMO_DATA=0 pytest -q      # 67 tests
+PERSIST_STATE=0 SEED_DEMO_DATA=0 python -m pytest -q
 ```
 
 `tests/test_safety.py` asserts the invariants above directly.
@@ -160,14 +172,14 @@ frontend/src/
   lib/speech.ts             Web Speech API wrapper
 ```
 
-### Why no vector database
+### Retrieval design
 
 The corpus is a few dozen curated passages. TF-IDF with cosine similarity in ~120
 lines of pure Python is numerically identical to what a library would produce at this
 size, with no dependency or infrastructure cost. `VectorStore` exposes `add`/`search`,
 so swapping in pgvector later is a change behind one file.
 
-### Why JSON persistence rather than an ORM
+### JSON persistence
 
 Four entity types, no query requirements beyond get-by-id and list-all. A dict plus an
 atomic snapshot gives restart durability without a schema or migrations. All writes go
@@ -230,7 +242,7 @@ changes.
   regression testing across every page. Treat this as an open item before a public
   deployment, not as done.
 
-## Not built, by design
+## Out of scope
 
 Autonomous diagnosis or prescribing · doctor replacement · emergency response · EMR ·
 FHIR/HL7 · microservices.
